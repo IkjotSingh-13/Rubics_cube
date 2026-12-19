@@ -1,0 +1,13 @@
+{
+  "name": "rubic-cube-solver",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser-side Three.js cube model tests for the Rubik's Cube Solver",
+  "scripts": {
+    "test:cube": "node test_cube.mjs"
+  },
+  "dependencies": {
+    "three": "0.160.0"
+  }
+}

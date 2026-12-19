@@ -1,0 +1,833 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cube Solver</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<style>
+:root{--bg:#0b0d14;--card:#141826cc;--line:#ffffff1a;--tx:#e8ebf5;--mut:#8b93ab;--ac:#7c8cff;--ok:#43d6a0;--bad:#ff6b7d;--warn:#ffb84d}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;color:var(--tx);background:radial-gradient(1200px 700px at 70% -10%,#242a52,var(--bg));min-height:100vh;transition:background .2s}
+body.fill-light{background:#ffffff!important}
+body.fill-light .card{box-shadow:0 0 0 18px #ffffff,0 0 90px #ffffff;background:#141826eb}
+button.flash-on{background:#ffd166!important;color:#111!important;border-color:#ffd166!important;font-weight:700}
+button.flash-hint{border-color:var(--warn)!important;color:var(--warn)!important}
+main{display:grid;grid-template-columns:440px 1fr;gap:16px;padding:16px;height:100vh}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(14px);padding:16px;overflow:auto}
+h1{font-size:18px;margin:0 0 12px;letter-spacing:.3px}h2{font-size:13px;margin:14px 0 6px;color:var(--mut);text-transform:uppercase;letter-spacing:1px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs b{flex:1;text-align:center;padding:7px;border-radius:10px;background:#ffffff0d;color:var(--mut);font-weight:600;font-size:13px;cursor:pointer}.tabs b.on{background:var(--ac);color:#fff}
+button,label.btn{font:inherit;color:var(--tx);background:#ffffff14;border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;transition:.15s}
+button:hover,label.btn:hover{background:#ffffff26}button.pri{background:var(--ac);border-color:transparent;color:#fff;font-weight:600}button:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+#cam{position:relative;width:100%;aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:#000}
+#cam video,#cam img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+#vid.mirror{transform:scaleX(-1)}#vid.night-boost{filter:brightness(1.48) contrast(1.16) saturate(1.12)}#ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#tag{position:absolute;left:10px;top:10px;z-index:3;background:#0b0d14d8;border:1px solid var(--line);color:#fff;font:700 13px system-ui;padding:6px 12px;border-radius:999px;box-shadow:0 4px 18px #0008;max-width:calc(100% - 20px)}
+#lightTag{position:absolute;left:10px;bottom:10px;z-index:3;background:#0b0d14cc;border:1px solid var(--line);color:var(--mut);font:600 12px system-ui;padding:4px 10px;border-radius:999px}
+#lightTag.good{color:var(--ok);border-color:#43d6a055}#lightTag.dim,#lightTag.uneven{color:var(--warn);border-color:#ffb84d55}
+.lab{width:100%;border-radius:10px;background:#000;display:block;margin:6px 0}.cent{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.chip{padding:3px 8px;border-radius:8px;background:#ffffff10;font:600 12px ui-monospace,monospace}pre#kern{font:12px ui-monospace,monospace;color:var(--mut);margin:6px 0;white-space:pre}
+.side-chips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.side-chip{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:9px;background:#ffffff0a;border:1px solid var(--line);font-size:12px;color:var(--mut)}
+.side-chip.done{border-color:#43d6a066;background:#43d6a018;color:var(--tx);font-weight:600}
+.mini{aspect-ratio:1;display:grid;grid:repeat(3,1fr)/repeat(3,1fr);gap:1px;padding:2px;border:2px solid transparent;border-radius:6px;background:#0006;cursor:pointer}
+.mini.cur{border-color:var(--ac);box-shadow:0 0 14px var(--ac);background:#7c8cff33}.mini i{border-radius:2px;background:#222}
+.net{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:340px}
+.net .mini{cursor:default;padding:3px}.net .mini i{cursor:pointer}.net .mini i.u{outline:2px solid var(--warn)}
+.msg{padding:10px 12px;border-radius:10px;margin:8px 0;font-size:14px}.msg.bad{background:#ff6b7d22;color:#ffc2c9}.msg.ok{background:#43d6a022;color:#b5f3dc}.msg.info{background:#ffffff0d;color:var(--mut)}.msg.warn{background:#ffb84d22;color:#ffe0a3}
+.checklist{display:flex;flex-direction:column;gap:5px;margin:8px 0}
+.chk{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;background:#ffffff08;font-size:13px}
+.chk.ok{color:#b5f3dc}.chk.bad{color:#ffc2c9;background:#ff6b7d1a}
+.step-card{background:linear-gradient(135deg,#7c8cff24,#43d6a018);border:1px solid #7c8cff55;border-radius:14px;padding:14px;margin:10px 0}
+.step-top{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mut);margin-bottom:6px}
+.step-main{display:flex;align-items:center;gap:12px}
+.step-icon{font-size:34px;line-height:1;min-width:42px;text-align:center}
+.step-layer{font-size:15px;font-weight:700;color:#fff}
+.step-act{font-size:16px;color:#d6dcff;margin-top:2px}
+.moves{display:flex;flex-wrap:wrap;gap:6px}.moves span{padding:4px 9px;border-radius:8px;background:#ffffff10;font:600 13px system-ui;cursor:pointer}.moves span.done{color:var(--mut);opacity:.6}.moves span.now{background:var(--ac);color:#fff}
+#stage{position:relative;padding:0;overflow:hidden}#stage canvas{display:block;width:100%;height:100%}
+#big{position:absolute;left:12px;right:12px;top:14px;text-align:center;pointer-events:none;text-shadow:0 2px 20px #000}
+#big .b-title{font:700 22px system-ui;color:#fff}
+#big .b-sub{font:500 15px system-ui;color:#d9e0ff;margin-top:4px}
+#ctl{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:#0b0d14cc;padding:8px 12px;border-radius:14px;border:1px solid var(--line);flex-wrap:wrap;justify-content:center;max-width:95%}
+.hide{display:none!important}.sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:middle;margin-right:4px;border:1px solid #ffffff33}
+.rot-btn{padding:4px 8px;font-size:12px}
+@media(max-width:860px){main{grid-template-columns:1fr;height:auto}#stage{order:-1;height:52vh}}
+</style></head><body>
+<main>
+<section class="card" id="panel">
+ <h1>◼ Cube Solver</h1>
+ <div class="tabs"><b id="t1" class="on">1 Scan</b><b id="t2">2 Check</b><b id="t3">3 Solve</b><b id="t4">Lab</b></div>
+
+ <div id="p1">
+  <div class="msg info" id="scanIntro">Guided order: <b>Green / Front → White / Top → Red / Right → Blue / Back → Yellow / Bottom → Orange / Left.</b> Follow the exact side and top-face instruction below. Centre one face toward the camera, then press <b>Capture now</b>. Nothing is saved automatically.</div>
+  <h2 id="faceName">Step 1 of 6 — Show Front (Green)</h2>
+  <div id="faceHelp" class="step-card msg info">Show the <b>Green / Front</b> face directly to the camera. Keep <b>White on top</b>.</div>
+  <div id="cam">
+   <div id="tag">Show Green / Front face</div>
+   <div id="lightTag">Auto-lighting ready</div>
+   <video id="vid" playsinline muted></video>
+   <img id="shot" class="hide">
+   <canvas id="ov"></canvas>
+  </div>
+  <div id="live" class="msg info">Start the camera, or upload photos of each side.</div>
+  <div class="row">
+   <button id="bCam" class="pri">Start camera</button>
+   <button id="bCap" class="pri" disabled>Capture now</button>
+   <button id="bFlash" title="Toggle camera flash or screen fill light">🔦 Flash: Off</button>
+   <button id="bReplace" class="hide">Replace this side</button>
+   <button id="bFallback" class="hide">Use centre capture</button>
+   <label class="btn">Upload photos<input id="file" type="file" accept="image/*" multiple hidden></label>
+  </div>
+  <div class="row" style="font-size:13px;color:var(--mut)">
+   <label><input type="checkbox" id="autoLight" checked> Auto low-light boost</label>
+   <label><input type="checkbox" id="mir" checked> Mirror preview</label>
+   <label><input type="checkbox" id="freeOrder"> Scan sides in any order</label>
+  </div>
+  <h2>Sides captured</h2>
+  <div class="side-chips" id="scanChips"></div>
+  <div class="net" id="snet"></div>
+  <div class="row"><button id="bUndo">↶ Retake last side</button><button id="bResetScan">Reset scan</button></div>
+  <div class="row"><button id="bDemo">Try demo scramble</button><button id="bManual">Manual colour entry</button></div>
+ </div>
+
+ <div id="p2" class="hide">
+  <h2>Check before solving</h2>
+  <div id="warn"></div>
+  <div class="msg info">Compare the <b>3D cube</b> on the right with your real cube. Click a colour below, then tap any sticker to fix it. <span style="color:var(--warn)">Orange outline</span> = low confidence.</div>
+  <div id="checks" class="checklist"></div>
+  <div id="fixes"></div>
+  <div class="row" id="pal"></div>
+  <div class="net" id="net"></div>
+  <div id="counts" style="margin:8px 0;font-size:13px"></div>
+  <h2>Turn a sideways face (if needed)</h2>
+  <div class="row" id="rotRow"></div>
+  <div class="row"><button class="pri" id="bSolve">Get Solving Directions →</button><button id="bBack">Rescan</button></div>
+  <div id="err"></div>
+ </div>
+
+ <div id="p3" class="hide">
+  <div id="hold" class="msg info"></div>
+  <div id="stepCard" class="step-card"></div>
+  <div id="verdict" class="msg info"></div>
+  <div class="row" style="justify-content:space-between">
+   <h2 style="margin:0">All steps — <span id="count"></span></h2>
+   <label style="font-size:12px;color:var(--mut)"><input type="checkbox" id="showNot"> Show cube notation</label>
+  </div>
+  <div class="moves" id="moves" style="margin-top:8px"></div>
+  <div class="row" style="margin-top:12px"><button id="bNew">Scan another cube</button></div>
+ </div>
+
+ <div id="p4" class="hide">
+  <div class="msg info">Live vision lab: CLAHE + color-Sobel outlines stickers (even stickerless cubes in dim light), K-Means checks colour uniformity, HSV isolates hues.</div>
+  <div class="row"><label class="btn">Load image<input id="labfile" type="file" accept="image/*" hidden></label><button id="bLabFrame">Use camera frame</button></div>
+  <h2>K-Means clustering · <span id="kms"></span></h2>
+  <div class="row"><label>K <input id="lk" type="range" min="3" max="8" value="6"> <b id="lkv">6</b></label></div>
+  <img id="imK" class="lab"><div id="cent" class="cent"></div>
+  <h2>Sobel edge convolution · <span id="sms"></span></h2>
+  <div class="row"><label>Edge threshold (0 = auto) <input id="lt" type="range" min="0" max="120" value="0"> <b id="ltv">0</b></label></div>
+  <img id="imS" class="lab"><pre id="kern"></pre>
+  <h2>HSV masking · <span id="hms"></span></h2>
+  <div class="row"><label>Hue <input id="lh" type="range" min="0" max="359" value="20"> <b id="lhv">20</b>°</label><label>Tolerance <input id="ltol" type="range" min="5" max="60" value="25"> <b id="ltolv">25</b>°</label></div>
+  <img id="imH" class="lab"><div id="hinfo"></div>
+ </div>
+</section>
+
+<section class="card" id="stage"><div id="big"></div>
+ <div id="ctl" class="hide">
+  <button id="bR" title="Restart">⏮</button><button id="bP" title="Previous step">◀ Back</button><button id="bPlay" class="pri" style="min-width:92px">▶ Auto-play</button><button id="bN" title="Next step">Next ▶|</button>
+  <label style="font-size:12px;color:var(--mut)">Speed <input id="spd" type="range" min="1" max="10" value="4"></label>
+ </div>
+</section>
+</main>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Cube, invert, explainMove, FACES } from './cubecore.js';
+
+const $ = id => document.getElementById(id);
+const post = (u, b) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json());
+const STD = { U: '#f2f2f2', R: '#d0222d', F: '#14a04a', D: '#ffd500', L: '#ff7a00', B: '#1456c0' };
+const STDN = { U: 'White', R: 'Red', F: 'Green', D: 'Yellow', L: 'Orange', B: 'Blue' };
+const NAME = { U: 'Top', R: 'Right', F: 'Front', D: 'Bottom', L: 'Left', B: 'Back' };
+const TOP_HINT = { U: 'Keep Blue at the top', F: 'Keep White at the top', R: 'Keep White at the top', B: 'Keep White at the top', L: 'Keep White at the top', D: 'Keep Green at the top' };
+const ROT90 = [6, 3, 0, 7, 4, 1, 8, 5, 2];
+
+let names = { ...STDN }, brush = 'U', layout, fl = [], palette = { ...STD }, unc = new Set(), initial = '', moves = [], idx = 0, playing = false, busy = false, stream = null;
+let checkState = { ok: false, ready: false };
+layout = await fetch('/api/layout').then(r => r.json());
+const plan = await fetch('/api/plan').then(r => r.json());
+
+// ---------- 3D scene
+const stage = $('stage'), renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); stage.prepend(renderer.domElement);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, .1, 100); cam.position.set(5.2, 4.4, 6.4);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334, 1.1)); const dl = new THREE.DirectionalLight(0xffffff, 1.6); dl.position.set(5, 8, 6); scene.add(dl);
+const ctl = new OrbitControls(cam, renderer.domElement); ctl.enableDamping = true; ctl.minDistance = 5; ctl.maxDistance = 30; ctl.enablePan = false;
+let cube = null, camGoal = null, lastPreviewFace = null;
+const FACE_CAM = { U: [1.6, 8.2, 3.4], R: [8.2, 3.0, 2.8], F: [2.2, 2.8, 8.2], D: [1.6, -8.2, 3.4], L: [-8.2, 3.0, 2.8], B: [-2.2, 2.8, -8.2] };
+ctl.addEventListener('start', () => { camGoal = null; });
+function build(f) { if (cube) scene.remove(cube.group); cube = new Cube(layout, f, palette); scene.add(cube.group); }
+function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); cam.position.setLength(Math.max(9.4, 7.2 / cam.aspect)); }
+addEventListener('resize', resize); resize();
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta();
+  if (cube) cube.update(dt);
+  if (camGoal) { cam.position.lerp(camGoal, 0.14); if (cam.position.distanceTo(camGoal) < 0.08) camGoal = null; }
+  ctl.update(); renderer.render(scene, cam);
+});
+const UNSCANNED = '?'.repeat(54);
+build(UNSCANNED);
+
+// ---------- navigation
+const tab = n => {
+  [1, 2, 3, 4].forEach(i => { $('p' + i).classList.toggle('hide', i !== n); $('t' + i).classList.toggle('on', i === n); });
+  $('ctl').classList.toggle('hide', n !== 3);
+  if (n !== 1) setFlash(false, true);
+  if (n !== 3 && cube) cube.clearMoveArrow();
+  if (n === 1) syncLive3DCube();
+  else if (n !== 3) $('big').innerHTML = '';
+};
+
+// ---------- flash / screen fill light + live 3D mirroring + low-light auto boost
+let flashOn = false, userTouchedFlash = false, dimStreak = 0, isDimRoom = false;
+async function setFlash(on, isAuto = false) {
+  flashOn = !!on;
+  if (!isAuto) userTouchedFlash = true;
+  const track = stream?.getVideoTracks?.()[0];
+  const hasTorch = !!track?.getCapabilities?.()?.torch;
+  if (hasTorch) {
+    try { await track.applyConstraints({ advanced: [{ torch: flashOn }] }); } catch {}
+    document.body.classList.remove('fill-light');
+    $('bFlash').textContent = flashOn ? '🔦 Flash: On' : '🔦 Flash: Off';
+  } else {
+    document.body.classList.toggle('fill-light', flashOn);
+    $('bFlash').textContent = flashOn ? '💡 Screen Light: On' : '🔦 Flash: Off';
+  }
+  $('bFlash').classList.toggle('flash-on', flashOn);
+  if (flashOn) $('bFlash').classList.remove('flash-hint');
+}
+$('bFlash').onclick = () => setFlash(!flashOn, false);
+$('autoLight').onchange = () => {
+  if (!$('autoLight').checked) { $('vid').classList.remove('night-boost'); if (flashOn && !userTouchedFlash) setFlash(false, true); }
+};
+
+function syncLive3DCube() {
+  if (!$('p1') || $('p1').classList.contains('hide') || !cube) return;
+  if (cube.stickers.some(s => s.userData.letter !== '?')) build(UNSCANNED);
+  const cols54 = Array(54).fill('#232838');
+  if (freeMode()) {
+    for (let fi = 0; fi < 6; fi++) cols54[fi * 9 + 4] = STD[FACES[fi]];
+    const used = new Set();
+    for (const item of captured) {
+      let f = item.sideLetter;
+      if (used.has(f)) f = [...FACES].find(x => !used.has(x)) || f;
+      used.add(f);
+      const fi = FACES.indexOf(f);
+      const src = item.detColors || item.adjColors;
+      src.forEach((c, i) => { cols54[fi * 9 + i] = `rgb(${c})`; });
+    }
+    if (auto && auto.ok && auto.side) {
+      const fi = FACES.indexOf(auto.side.letter);
+      const liveFace = auto.detected_colors || auto.adjusted_cells || auto.cells;
+      liveFace.forEach((c, i) => { cols54[fi * 9 + i] = `rgb(${c})`; });
+      if (lastPreviewFace !== auto.side.letter) {
+        lastPreviewFace = auto.side.letter;
+        camGoal = new THREE.Vector3(...FACE_CAM[auto.side.letter]).setLength(cam.position.length());
+      }
+      $('big').innerHTML = `<div class="b-title">Live 3D Preview: ${auto.side.label}</div><div class="b-sub">${auto.color_names.join(' · ')}</div>`;
+    } else {
+      $('big').innerHTML = `<div class="b-title">Live 3D Cube (${captured.length}/6 sides)</div><div class="b-sub">Detected sticker colours appear here in real time</div>`;
+    }
+  } else {
+    for (let k = 0; k < 54; k++) if (rgb[k]) cols54[k] = `rgb(${rgb[k]})`;
+    const cur = plan[step];
+    if (auto && auto.ok && cur) {
+      const liveFace = auto.adjusted_cells || auto.cells;
+      cur.map.forEach((k, i) => { cols54[k] = `rgb(${liveFace[i]})`; });
+      if (lastPreviewFace !== cur.letter) {
+        lastPreviewFace = cur.letter;
+        camGoal = new THREE.Vector3(...FACE_CAM[cur.letter]).setLength(cam.position.length());
+      }
+      $('big').innerHTML = `<div class="b-title">Live 3D Preview: ${NAME[cur.letter]} side</div><div class="b-sub">${(auto.color_names || []).join(' · ')}</div>`;
+    } else {
+      $('big').innerHTML = `<div class="b-title">Live 3D Cube (${step}/6 sides)</div><div class="b-sub">Detected sticker colours appear here in real time</div>`;
+    }
+  }
+  cube.setAllColors(cols54);
+}
+
+// ---------- scanning (enclosure-free live detection + auto-lighting + side identification)
+let captured = []; // used in Auto-Identify Side mode: [{ colors, adjColors, sideLetter, colorName }]
+let rgb = Array(54).fill(null), rawRgb = Array(54).fill(null), step = 0, auto = null, lastScanResult = null;
+let stable = 0, lastCols = null, cool = 0, capBusy = false, detBusy = false;
+
+const freeMode = () => $('freeOrder').checked;
+const whiteRef = () => {
+  if (freeMode()) {
+    const w = captured.find(c => c.sideLetter === 'U');
+    return w ? (w.rawColors?.[4] || w.colors[4]) : null;
+  }
+  return rawRgb[4] || null;
+};
+const centers = () => freeMode() ? captured.map(c => c.colors[4]) : [...Array(6).keys()].map(f => rgb[f * 9 + 4]).filter(Boolean);
+const say = (t, k = 'info') => { $('live').className = 'msg ' + k; $('live').textContent = t; };
+
+function updateLightUI(lighting, noisyCount = 0) {
+  const el = $('lightTag');
+  if (!lighting) {
+    el.className = ''; el.textContent = 'Auto-lighting ready';
+    $('bFlash').classList.remove('flash-hint'); $('vid').classList.remove('night-boost');
+    dimStreak = 0; isDimRoom = false; return;
+  }
+  isDimRoom = lighting.status === 'dim' || lighting.brightness < 40;
+  if (isDimRoom && $('autoLight').checked) {
+    dimStreak++;
+    $('vid').classList.add('night-boost');
+    if (dimStreak >= 2 && !flashOn && !userTouchedFlash) setFlash(true, true);
+  } else {
+    dimStreak = 0;
+    if (!isDimRoom) $('vid').classList.remove('night-boost');
+  }
+  const map = {
+    good: 'Lighting: Balanced ✓',
+    dim: $('autoLight').checked ? 'Low light — Night-Boost + Denoise active' : 'Dim light — auto-boosted (try Flash)',
+    bright: 'Bright light — balanced',
+    uneven: 'Uneven shadows — Retinex normalized'
+  };
+  el.className = lighting.status;
+  el.textContent = noisyCount ? `Glare on ${noisyCount} sticker(s) — tilt slightly` : (map[lighting.status] || 'Auto-lighting active');
+  $('bFlash').classList.toggle('flash-hint', lighting.status === 'dim' && !flashOn);
+}
+
+function updateScanStatus() {
+  if (freeMode()) {
+    const n = captured.length;
+    const taken = new Set(captured.map(c => c.sideLetter));
+    const order = plan.map(p => p.letter);
+    const next = order.find(f => !taken.has(f));
+    const remaining = order.filter(f => !taken.has(f));
+    $('faceName').textContent = next
+      ? `Sides captured (${n} / 6) — next show ${STDN[next]} (${NAME[next]})`
+      : 'All 6 sides captured';
+    $('faceHelp').innerHTML = next
+      ? `Show the <b>${STDN[next]} (${NAME[next]})</b> face directly toward the camera. ${TOP_HINT[next]}. Centre the full 3×3 face, then press <b>Capture now</b>. You can choose another unscanned side if needed: ${remaining.map(f => `${STDN[f]} (${NAME[f]})`).join(', ')}.`
+      : 'All six sides captured. Processing the cube…';
+    $('scanChips').innerHTML = [...FACES].map(f => {
+      const done = taken.has(f);
+      return `<div class="side-chip ${done ? 'done' : ''}"><span class="sw" style="background:${STD[f]}"></span>${STDN[f]} (${NAME[f]})${done ? ' ✓' : ''}</div>`;
+    }).join('');
+    // Preview net in standard URFDLB slots.
+    const preview = Array(54).fill(null);
+    const usedSlots = new Set();
+    for (const item of captured) {
+      let f = item.sideLetter;
+      if (usedSlots.has(f)) f = [...FACES].find(x => !usedSlots.has(x)) || f;
+      usedSlots.add(f);
+      const fi = FACES.indexOf(f);
+      item.adjColors.forEach((col, i) => { preview[fi * 9 + i] = col; });
+    }
+    renderNet($('snet'), k => preview[k] ? `rgb(${preview[k]})` : '#222', null, null, auto?.side?.letter);
+  } else {
+    const cur = plan[step] || plan[5];
+    const sideLabel = `${STDN[cur.letter]} (${NAME[cur.letter]})`;
+    let action;
+    if (step === 0) {
+      action = `Hold the <b>${sideLabel}</b> face directly toward the camera.`;
+    } else if (cur.op === 'tilt') {
+      action = `Tilt the cube forward so the face that is currently on <b>TOP</b> turns toward the camera. It must be the <b>${sideLabel}</b> face.`;
+    } else {
+      action = `Turn the cube to your <b>RIGHT</b> so its right-hand face points toward the camera. It must be the <b>${sideLabel}</b> face.`;
+    }
+    $('faceName').textContent = `Step ${step + 1} of 6 — Show ${sideLabel}`;
+    $('faceHelp').innerHTML = `${action}<br>Keep <b>${STDN[cur.top]} (${NAME[cur.top]}) on top</b>. Centre the full 3×3 face, avoid glare, then press <b>Capture now</b>`;
+    $('scanChips').innerHTML = plan.map((p, i) => `<div class="side-chip ${i < step ? 'done' : ''}">${i + 1}. ${STDN[p.letter]} (${NAME[p.letter]})${i < step ? ' ✓' : ''}</div>`).join('');
+    renderNet($('snet'), k => rgb[k] ? `rgb(${rgb[k]})` : '#222', null, null, cur.letter);
+  }
+}
+
+function resetScan() {
+  captured = []; rgb = Array(54).fill(null); rawRgb = Array(54).fill(null); step = 0; stable = 0; lastCols = null; auto = null; lastFailedImage = null; lastPreviewFace = null; camGoal = null;
+  userTouchedFlash = false; dimStreak = 0; isDimRoom = false;
+  setFlash(false, true); $('vid').classList.remove('night-boost');
+  clearOv(); updateLightUI(null); $('bReplace').classList.add('hide'); $('bFallback').classList.add('hide'); $('shot').classList.add('hide');
+  $('tag').textContent = freeMode() ? 'Show next unscanned side' : `Show ${STDN[plan[step]?.letter || 'F']} / ${NAME[plan[step]?.letter || 'F']} face`;
+  build(UNSCANNED);
+  updateScanStatus(); tab(1); syncLive3DCube();
+}
+$('bResetScan').onclick = resetScan;
+$('freeOrder').onchange = resetScan;
+$('mir').onchange = () => { $('vid').classList.toggle('mirror', $('mir').checked); updateScanStatus(); };
+
+$('bUndo').onclick = () => {
+  if (freeMode()) {
+    if (captured.length) { const rem = captured.pop(); updateScanStatus(); syncLive3DCube(); say(`Removed ${rem.colorName} (${NAME[rem.sideLetter]}) side — show it again.`); }
+  } else if (step > 0) {
+    step--; plan[step].map.forEach(k => { rgb[k] = null; rawRgb[k] = null; }); updateScanStatus(); syncLive3DCube(); say('Last side removed — scan it again.');
+  }
+};
+
+function stopCamera() {
+  setFlash(false, true);
+  if (stream) stream.getTracks().forEach(track => track.stop());
+  stream = null;
+  $('vid').pause(); $('vid').srcObject = null;
+  $('bCap').disabled = true; $('bCam').textContent = 'Start camera';
+  auto = null; stable = 0; lastCols = null; clearOv();
+  updateLightUI(null);
+}
+addEventListener('pagehide', stopCamera);
+
+$('bCam').onclick = async () => {
+  if (stream) {
+    stopCamera();
+    say('Camera stopped. Upload photos or start the camera again.', 'info');
+    return;
+  }
+  if (!isSecureContext) return say('Camera needs HTTPS or localhost. Run "python app.py --https" on a phone, or use Upload photos.', 'bad');
+  if (!navigator.mediaDevices?.getUserMedia) return say('Camera access is unavailable in this browser. Use Upload photos instead.', 'bad');
+  $('bCam').disabled = true;
+  try {
+    for (const c of [{ facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, true]) {
+      try { stream = await navigator.mediaDevices.getUserMedia({ video: c }); break; }
+      catch (e) { say('Camera error: ' + e.name + ' — allow camera permission and close other camera apps.', 'bad'); }
+    }
+    if (!stream) return;
+    $('vid').srcObject = stream; await $('vid').play(); $('shot').classList.add('hide');
+    if ($('vid').videoWidth && $('vid').videoHeight) $('cam').style.aspectRatio = `${$('vid').videoWidth}/${$('vid').videoHeight}`;
+    $('vid').onloadedmetadata = () => { if ($('vid').videoWidth) $('cam').style.aspectRatio = `${$('vid').videoWidth}/${$('vid').videoHeight}`; };
+    // Request continuous camera metering; do not add positive exposure compensation that can clip sticker colours.
+    try {
+      const tr = stream.getVideoTracks()[0], caps = tr.getCapabilities?.();
+      const adv = {};
+      if (caps?.whiteBalanceMode?.includes?.('continuous')) adv.whiteBalanceMode = 'continuous';
+      if (caps?.exposureMode?.includes?.('continuous')) adv.exposureMode = 'continuous';
+      if (caps?.exposureCompensation) adv.exposureCompensation = Math.min(caps.exposureCompensation.max, Math.max(caps.exposureCompensation.min, 0));
+      if (Object.keys(adv).length) await tr.applyConstraints({ advanced: [adv] });
+    } catch {}
+    $('bCap').disabled = false; $('bCam').textContent = 'Stop camera';
+    $('mir').checked = stream.getVideoTracks()[0].getSettings().facingMode !== 'environment';
+    $('mir').onchange();
+    say('Camera ready. Follow the side prompt, then press Capture now when the face is centred and clear.', 'ok');
+  } catch (e) {
+    stopCamera();
+    say('Could not start the camera: ' + e.message + '. Use Upload photos instead.', 'bad');
+  } finally {
+    $('bCam').disabled = false;
+  }
+};
+
+function acceptFace(r) {
+  const cols = r.adjusted_cells || r.colors;
+  const adj = r.adjusted_cells || r.colors;
+  const detCols = r.detected_colors || adj;
+  if (freeMode()) {
+    captured.push({ colors: cols, rawColors: r.colors, adjColors: adj, detColors: detCols, sideLetter: r.side.letter, colorName: r.side.color });
+    stable = 0; lastCols = null; cool = Date.now() + 1700; auto = null; clearOv();
+    $('bReplace').classList.add('hide');
+    updateScanStatus(); syncLive3DCube();
+    if (captured.length >= 6) return toReviewAuto();
+    say(`✓ Captured ${r.side.color} (${NAME[r.side.letter]}) side! Show another side (${captured.length}/6).`, 'ok');
+  } else {
+    const s = plan[step];
+    s.map.forEach((k, i) => { rgb[k] = cols[i]; rawRgb[k] = r.colors[i]; });
+    step++; stable = 0; lastCols = null; cool = Date.now() + 1700; auto = null; clearOv();
+    updateScanStatus(); syncLive3DCube();
+    if (step >= 6) return toReview();
+    say(`✓ ${NAME[s.letter]} side captured (${step}/6).`, 'ok');
+  }
+}
+
+let lastFailedImage = null;
+async function submitImage(dataUrl, allowReplace = false, strict = true) {
+  const r = await post('/api/scan', { image: dataUrl, centers: allowReplace ? [] : centers(), auto: true, strict, white_ref: whiteRef() }).catch(() => null);
+  if (!r) {
+    lastFailedImage = dataUrl;
+    if (strict) $('bFallback').classList.remove('hide');
+    say('Could not reach the local solver. Check that the Python server is still running, then retry.', 'bad');
+    return false;
+  }
+  if (!r.ok) {
+    lastFailedImage = dataUrl;
+    if (strict) $('bFallback').classList.remove('hide');
+    say((r.error || 'Cube face not detected — hold one side clearly in view.') + (strict ? ' (Or click "Use centre capture" if needed.)' : ''), 'bad');
+    return false;
+  }
+  if (!freeMode()) {
+    const target = plan[step];
+    if (target && r.side?.letter !== target.letter) {
+      const detectedName = r.side?.color || 'another colour';
+      const targetName = STDN[target.letter];
+      $('bFallback').classList.add('hide');
+      say(`Not captured. The camera sees ${detectedName}, but this step needs ${targetName} (${NAME[target.letter]}). Follow the direction above and show the ${targetName} face.`, 'warn');
+      return false;
+    }
+  }
+  $('bFallback').classList.add('hide');
+  lastFailedImage = null;
+  lastScanResult = r;
+  if (!allowReplace && r.duplicate) {
+    say(`Already scanned the ${r.side.color} (${NAME[r.side.letter]}) side — show an unscanned side, or click "Replace this side".`, 'warn');
+    if (freeMode()) $('bReplace').classList.remove('hide');
+    return false;
+  }
+  if (allowReplace && freeMode()) {
+    const idxMatch = captured.findIndex(c => c.sideLetter === r.side.letter);
+    if (idxMatch >= 0) captured.splice(idxMatch, 1);
+  }
+  if (r.noisy.length) say('Captured (minor glare detected — you can double-check in Step 2).', 'info');
+  acceptFace(r);
+  return true;
+}
+
+function frameToDataUrl(src, w, h, maxDim = 640, q = .92) {
+  const sc = Math.min(1, maxDim / Math.max(w, h));
+  const c = document.createElement('canvas'); c.width = Math.round(w * sc); c.height = Math.round(h * sc);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', q);
+}
+
+/** Multi-frame temporal burst averaging: reduces cheap laptop webcam ISO noise in dark rooms without blur. */
+async function captureBurst(v, count = 5, maxDim = 640, q = .92) {
+  const w = v.videoWidth, h = v.videoHeight;
+  if (!w || !h) return null;
+  if (count <= 1) return frameToDataUrl(v, w, h, maxDim, q);
+  const sc = Math.min(1, maxDim / Math.max(w, h));
+  const cw = Math.round(w * sc), ch = Math.round(h * sc);
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('Could not create a camera capture canvas.');
+  const acc = new Float32Array(cw * ch * 4);
+  for (let n = 0; n < count; n++) {
+    ctx.drawImage(v, 0, 0, cw, ch);
+    const data = ctx.getImageData(0, 0, cw, ch).data;
+    for (let i = 0; i < data.length; i++) acc[i] += data[i];
+    if (n + 1 < count) await new Promise(r => setTimeout(r, 32));
+  }
+  const out = ctx.createImageData(cw, ch), od = out.data;
+  for (let i = 0; i < od.length; i++) od[i] = Math.min(255, Math.round(acc[i] / count));
+  ctx.putImageData(out, 0, 0);
+  return c.toDataURL('image/jpeg', q);
+}
+
+$('bCap').onclick = async () => {
+  const v = $('vid'); if (!v.videoWidth || capBusy) return;
+  capBusy = true; say('Capturing multi-frame noise-free shot…', 'info');
+  try {
+    const d = await captureBurst(v, $('autoLight').checked ? 5 : 1, 640, .92);
+    if (d) await submitImage(d);
+  } catch (e) {
+    say('Capture failed: ' + e.message + '. Try again or upload a photo.', 'bad');
+  } finally { capBusy = false; }
+};
+$('bReplace').onclick = async () => {
+  const v = $('vid'); if (!v.videoWidth || capBusy) return;
+  capBusy = true;
+  try {
+    const d = await captureBurst(v, $('autoLight').checked ? 5 : 1, 640, .92);
+    if (d) await submitImage(d, true);
+  } catch (e) {
+    say('Capture failed: ' + e.message + '. Try again or upload a photo.', 'bad');
+  } finally { capBusy = false; }
+};
+$('bFallback').onclick = () => { if (lastFailedImage) submitImage(lastFailedImage, false, false); };
+addEventListener('keydown', e => { if (e.code === 'Space' && stream && !$('p1').classList.contains('hide')) { e.preventDefault(); $('bCap').click(); } });
+$('file').onchange = async e => {
+  const fs = [...e.target.files]; e.target.value = '';
+  for (const f of fs) {
+    const url = URL.createObjectURL(f);
+    try {
+      const im = new Image();
+      await new Promise((resolve, reject) => {
+        im.onload = resolve;
+        im.onerror = () => reject(new Error(`The image "${f.name}" could not be opened.`));
+        im.src = url;
+      });
+      const d = frameToDataUrl(im, im.width, im.height, 800, .92);
+      $('shot').src = d; $('shot').classList.remove('hide');
+      if (!await submitImage(d)) break;
+    } catch (err) {
+      say(err.message + ' Choose a JPEG, PNG, or WebP image.', 'bad');
+      break;
+    } finally { URL.revokeObjectURL(url); }
+  }
+};
+
+// ---------- live AR tracking overlay (no fixed enclosure box)
+const clearOv = () => { const c = $('ov'), x = c.getContext('2d'); if (x) x.clearRect(0, 0, c.width, c.height); };
+function drawOv() {
+  const c = $('ov'), W = c.width = c.clientWidth, H = c.height = c.clientHeight, x = c.getContext('2d'), m = $('mir').checked;
+  x.clearRect(0, 0, W, H);
+  if (!auto) return;
+  const cols = auto.adjusted_cells || auto.cells;
+  const cnames = auto.color_names || [];
+  x.lineWidth = 2.5; x.textAlign = 'center'; x.font = '700 11px system-ui';
+  auto.quads.forEach((q, i) => {
+    x.beginPath();
+    q.forEach(([px, py], k) => { const X = (m ? 1 - px : px) * W, Y = py * H; k ? x.lineTo(X, Y) : x.moveTo(X, Y); });
+    x.closePath();
+    x.strokeStyle = auto.noisy.includes(i) ? '#ff6b7d' : (stable >= 2 ? '#43d6a0' : '#7c8cff');
+    x.stroke();
+    const cx = q.reduce((a, p) => a + p[0], 0) / 4, cy = q.reduce((a, p) => a + p[1], 0) / 4;
+    const X = (m ? 1 - cx : cx) * W, Y = cy * H;
+    x.fillStyle = `rgb(${cols[i]})`; x.beginPath(); x.arc(X, Y, 7, 0, Math.PI * 2); x.fill();
+    x.strokeStyle = '#fff'; x.lineWidth = 1.5; x.stroke(); x.lineWidth = 2.5;
+    const lbl = cnames[i] || '';
+    if (lbl) { x.fillStyle = '#000c'; x.fillRect(X - 24, Y + 9, 48, 15); x.fillStyle = '#fff'; x.fillText(lbl, X, Y + 20); }
+  });
+}
+
+setInterval(async () => {
+  const v = $('vid');
+  if (!stream || !v.videoWidth || detBusy || capBusy || Date.now() < cool || $('p1').classList.contains('hide')) return;
+  detBusy = true;
+  let r = null;
+  try {
+    const detImg = (isDimRoom && $('autoLight').checked)
+      ? await captureBurst(v, 2, 480, .80)
+      : frameToDataUrl(v, v.videoWidth, v.videoHeight, 480, .78);
+    if (detImg) r = await post('/api/detect', { image: detImg, white_ref: whiteRef() }).catch(() => null);
+  } catch {
+    r = null;
+  } finally { detBusy = false; }
+  if (!r || !r.ok) {
+    auto = null; stable = 0; lastCols = null; clearOv();
+    updateLightUI(r?.lighting, 0);
+    syncLive3DCube();
+    $('tag').textContent = freeMode() ? 'Show next unscanned side' : `Show ${STDN[plan[step]?.letter || 'F']} / ${NAME[plan[step]?.letter || 'F']} face`;
+    $('bReplace').classList.add('hide');
+    const targetFace = freeMode() ? null : plan[step];
+    const targetText = targetFace ? `${STDN[targetFace.letter]} (${NAME[targetFace.letter]})` : 'an unscanned side';
+    if (stream && !$('p1').classList.contains('hide')) say(`Looking for the cube… show the ${targetText} face fully toward the camera.`, 'info');
+    return;
+  }
+  auto = { ...r, t: Date.now() };
+  updateLightUI(r.lighting, r.noisy.length);
+  const expected = freeMode() ? null : plan[step];
+  const sideText = freeMode()
+    ? `Detected ${r.side.label} · ${r.side.top_hint}`
+    : `Need ${STDN[expected?.letter]} · Detected ${r.side.color}`;
+  $('tag').textContent = sideText;
+  drawOv();
+  updateScanStatus();
+  syncLive3DCube();
+
+  if (r.noisy.length) {
+    stable = 0;
+    return say('Glare on red-outlined sticker(s) — tilt the cube slightly to remove reflection.', 'warn');
+  }
+  const cols = r.adjusted_cells || r.cells;
+  const same = lastCols && cols.every((c, i) => c.every((x, j) => Math.abs(x - lastCols[i][j]) < 18));
+  lastCols = cols;
+  stable = same ? stable + 1 : 1;
+
+  if (expected && r.side?.letter !== expected.letter) {
+    return say(`Wrong side in view: ${r.side.color} (${NAME[r.side.letter]}). Show ${STDN[expected.letter]} (${NAME[expected.letter]}) instead. This frame will not be saved. Show the required side, then press Capture now.`, 'warn');
+  }
+  if (freeMode()) {
+    const already = captured.some(c => c.sideLetter === r.side.letter);
+    if (already) return say(`${r.side.color} (${NAME[r.side.letter]}) is already scanned. ${$('faceName').textContent}. Show the next side listed above.`, 'warn');
+  }
+  return say(`Detected ${r.side.label} (${r.side.top_hint}). ${stable >= 2 ? 'Face is steady — ' : 'Hold steady — '}press Capture now when ready.`, 'ok');
+}, 260);
+
+// ---------- vision lab
+let labSrc = null, labBusy = false;
+$('t1').onclick = () => tab(1);
+$('t2').onclick = () => { if (fl.length === 54) tab(2); };
+$('t3').onclick = () => { if (moves.length) tab(3); };
+$('t4').onclick = () => { tab(4); labRun(); };
+$('labfile').onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { labSrc = r.result; labRun(); }; r.readAsDataURL(f); };
+$('bLabFrame').onclick = () => { labSrc = null; labRun(); };
+for (const id of ['lk', 'lt', 'lh', 'ltol']) $(id).oninput = () => { $(id + 'v').textContent = $(id).value; labRun(); };
+async function labRun() {
+  if (labBusy || $('p4').classList.contains('hide')) return;
+  const v = $('vid'), src = labSrc || (stream && v.videoWidth ? frameToDataUrl(v, v.videoWidth, v.videoHeight, 320, .8) : null);
+  if (!src) return;
+  labBusy = true;
+  const r = await post('/api/lab', { image: src, k: +$('lk').value, thr: +$('lt').value, hue: +$('lh').value, tol: +$('ltol').value }).catch(() => null);
+  labBusy = false; if (!r) return;
+  $('imK').src = r.kmeans.img; $('imS').src = r.sobel.img; $('imH').src = r.hsv.img;
+  $('kms').textContent = r.kmeans.ms + ' ms'; $('sms').textContent = `${r.sobel.ms} ms, threshold ${r.sobel.threshold}`; $('hms').textContent = r.hsv.ms + ' ms';
+  $('cent').innerHTML = r.kmeans.centroids.map(c => `<span class="chip"><span class="sw" style="background:rgb(${c.rgb})"></span>[${c.rgb.join(', ')}] ${c.pct}%</span>`).join('');
+  const f = M => M.map(row => row.map(x => String(x).padStart(2)).join('  ')).join('\n');
+  $('kern').textContent = 'Gx\n' + f(r.sobel.kx) + '\n\nGy\n' + f(r.sobel.ky) + '\n\n|G| = sqrt(Gx² + Gy²)';
+  $('hinfo').innerHTML = `<span class="sw" style="background:hsl(${$('lh').value},100%,50%)"></span>${r.hsv.pct}% of pixels within ${$('ltol').value}° of hue ${$('lh').value}°`;
+}
+setInterval(labRun, 700);
+
+// ---------- transitions to Check (Step 2)
+$('bDemo').onclick = async () => { const r = await fetch('/api/scramble').then(r => r.json()); fl = [...r.facelets]; palette = { ...STD }; names = { ...STDN }; unc = new Set(); showReview(); };
+$('bManual').onclick = () => { fl = [...FACES.split('').map(f => f.repeat(9)).join('')]; palette = { ...STD }; names = { ...STDN }; unc = new Set(); showReview(); };
+
+async function toReview() {
+  const r = await post('/api/classify', { faces: [...Array(6).keys()].map(f => rgb.slice(f * 9, f * 9 + 9)) });
+  fl = [...r.facelets]; palette = r.palette; names = r.names; unc = new Set(r.uncertain); showReview(r.warning);
+}
+async function toReviewAuto() {
+  const r = await post('/api/classify_auto', { faces: captured.map(c => c.colors) });
+  fl = [...r.facelets]; palette = r.palette; names = r.names; unc = new Set(r.uncertain); showReview(r.warning);
+}
+
+// ---------- Check before solving (Step 2)
+function renderNet(el, color, mark, click, hl) {
+  const pos = { U: [0, 1], L: [1, 0], F: [1, 1], R: [1, 2], B: [1, 3], D: [2, 1] }; el.innerHTML = '';
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
+    const f = Object.keys(pos).find(k => pos[k][0] === r && pos[k][1] === c), cell = document.createElement('div');
+    if (f) {
+      cell.className = 'mini' + (f === hl ? ' cur' : ''); const fi = FACES.indexOf(f);
+      for (let i = 0; i < 9; i++) {
+        const k = fi * 9 + i, e = document.createElement('i');
+        e.style.background = color(k);
+        if (mark && mark(k)) e.className = 'u';
+        if (click) e.onclick = () => click(k, i);
+        cell.append(e);
+      }
+    }
+    el.append(cell);
+  }
+}
+
+function drawPal() {
+  $('pal').innerHTML = FACES.split('').map(f => `<button data-f="${f}" style="padding:6px 10px;${brush === f ? 'outline:2px solid #fff' : ''}"><span class="sw" style="background:${palette[f]}"></span>${names[f]}</button>`).join('');
+  $('pal').onclick = e => { const b = e.target.closest('button'); if (b) { brush = b.dataset.f; drawPal(); } };
+}
+
+function drawRotButtons() {
+  $('rotRow').innerHTML = FACES.split('').map((f, fi) => `<button class="rot-btn" data-fi="${fi}" title="Rotate ${names[f]} face 90° clockwise"><span class="sw" style="background:${palette[f]}"></span>${names[f]} ↻</button>`).join('');
+  $('rotRow').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const fi = +b.dataset.fi;
+    const block = fl.slice(fi * 9, fi * 9 + 9);
+    const rot = ROT90.map(j => block[j]);
+    fl.splice(fi * 9, 9, ...rot);
+    drawNet(); build(fl.join('')); runCheck();
+  };
+}
+
+function drawNet() {
+  drawPal();
+  drawRotButtons();
+  renderNet($('net'), k => palette[fl[k]], k => unc.has(k), (k, i) => {
+    if (i === 4) return;
+    fl[k] = brush; unc.delete(k); drawNet(); build(fl.join('')); runCheck();
+  });
+  $('counts').innerHTML = FACES.split('').map(f => {
+    const n = fl.filter(x => x === f).length;
+    return `<span style="margin-right:10px;color:${n === 9 ? 'var(--mut)' : 'var(--bad)'}"><span class="sw" style="background:${palette[f]}"></span>${names[f]}: ${n}/9</span>`;
+  }).join('');
+}
+
+async function runCheck() {
+  const r = await post('/api/check', { facelets: fl.join(''), uncertain: [...unc], names });
+  checkState = r;
+  $('checks').innerHTML = r.checks.map(c => `<div class="chk ${c.ok ? 'ok' : 'bad'}">${c.ok ? '✓' : '✗'} ${c.label}</div>`).join('');
+  $('err').innerHTML = r.ok ? '<div class="msg ok">✓ Cube verified! Spin the 3D cube to confirm it matches yours, then click <b>Get Solving Directions</b>.</div>' : `<div class="msg bad">${r.error}</div>`;
+  if (!r.ok && r.suggestions && r.suggestions.length) {
+    $('fixes').innerHTML = '<div class="msg warn"><b>Suggested auto-fix found:</b></div>' +
+      r.suggestions.map((s, i) => `<div class="row"><button class="pri" data-fix="${i}">✨ ${s.label}</button></div>`).join('');
+    $('fixes').onclick = e => {
+      const btn = e.target.closest('button[data-fix]'); if (!btn) return;
+      fl = [...r.suggestions[+btn.dataset.fix].facelets];
+      unc.clear(); drawNet(); build(fl.join('')); runCheck();
+    };
+  } else {
+    $('fixes').innerHTML = '';
+  }
+  $('bSolve').disabled = !r.ready;
+}
+
+function showReview(warning) {
+  tab(2); playing = false;
+  $('warn').innerHTML = warning ? `<div class="msg warn">${warning}</div>` : '';
+  $('err').innerHTML = ''; $('fixes').innerHTML = '';
+  drawNet(); build(fl.join('')); cube.group.rotation.set(0, 0, 0);
+  runCheck();
+}
+$('bBack').onclick = resetScan;
+
+$('bSolve').onclick = async () => {
+  const f = fl.join(''), r = await post('/api/solve', { facelets: f });
+  if (!r.ok) { $('err').innerHTML = `<div class="msg bad">${r.error}</div>`; return; }
+  $('hold').innerHTML = `Hold your cube steady with <span class="sw" style="background:${palette.U}"></span><b>${names.U}</b> on <b>TOP</b> and <span class="sw" style="background:${palette.F}"></span><b>${names.F}</b> facing <b>YOU</b>. Don't turn the whole cube — just twist the slice shown.`;
+  initial = f; moves = r.moves; idx = 0; build(initial); tab(3); renderMoves();
+  $('verdict').className = 'msg info';
+  $('verdict').textContent = moves.length ? 'Follow one step at a time, or press Auto-play.' : 'This cube is already solved!';
+};
+$('bNew').onclick = resetScan;
+
+// ---------- beginner-friendly solving directions & 3D arrow playback (Step 3)
+const dur = () => 1250 - $('spd').value * 100;
+$('showNot').onchange = () => renderMoves();
+
+function renderMoves() {
+  const showCode = $('showNot').checked;
+  $('count').textContent = moves.length + (moves.length === 1 ? ' step' : ' steps');
+  $('moves').innerHTML = moves.map((m, i) => {
+    const ex = explainMove(m, names);
+    const label = showCode ? `${i + 1}. ${m}` : `${i + 1}. ${ex.icon} ${ex.layer.split(' ')[0]}`;
+    return `<span data-step="${i}" class="${i < idx ? 'done' : i === idx ? 'now' : ''}" title="${ex.layer}: ${ex.action}">${label}</span>`;
+  }).join('');
+  $('moves').onclick = e => {
+    const sp = e.target.closest('span[data-step]'); if (!sp || busy) return;
+    const target = +sp.dataset.step;
+    playing = false; build(initial);
+    for (let i = 0; i < target; i++) cube.applyInstant(moves[i]);
+    idx = target; renderMoves();
+  };
+
+  if (idx < moves.length) {
+    const m = moves[idx], ex = explainMove(m, names);
+    $('stepCard').innerHTML = `
+      <div class="step-top"><span>Step <b>${idx + 1}</b> of ${moves.length}</span>${showCode ? `<span class="chip">${m}</span>` : ''}</div>
+      <div class="step-main">
+        <div class="step-icon">${ex.icon}</div>
+        <div><div class="step-layer">${ex.layer}</div><div class="step-act">${ex.action}</div></div>
+      </div>`;
+    $('big').innerHTML = `<div class="b-title">${ex.icon} ${ex.layer}</div><div class="b-sub">${ex.action}${showCode ? ` (${m})` : ''}</div>`;
+    if (cube && !busy) cube.showMoveArrow(m);
+  } else {
+    $('stepCard').innerHTML = `<div class="step-main"><div class="step-icon">🎉</div><div><div class="step-layer">All steps complete!</div><div class="step-act">Your cube should now be solved on all 6 sides.</div></div></div>`;
+    $('big').innerHTML = moves.length ? `<div class="b-title">✓ Solved!</div>` : '';
+    if (cube) cube.clearMoveArrow();
+  }
+  $('bPlay').textContent = playing ? '⏸ Pause' : '▶ Auto-play';
+}
+
+async function go(dir) {
+  if (busy) return;
+  if (dir > 0 && idx >= moves.length || dir < 0 && idx <= 0) return;
+  busy = true;
+  const mv = dir > 0 ? moves[idx] : invert(moves[idx - 1]);
+  cube.showMoveArrow(mv);
+  await cube.start(mv, dur());
+  idx += dir; busy = false; renderMoves();
+  if (idx === moves.length) finish();
+}
+function finish() {
+  const ok = [...FACES].every((f, i) => cube.read().slice(i * 9, i * 9 + 9) === f.repeat(9));
+  $('verdict').className = 'msg ' + (ok ? 'ok' : 'bad');
+  $('verdict').textContent = ok ? '✓ Solved — all 6 sides verified on the 3D cube.' : '3D cube mismatch.';
+}
+async function play() {
+  if (playing) { playing = false; renderMoves(); return; }
+  if (idx >= moves.length) restart();
+  playing = true; renderMoves();
+  while (playing && idx < moves.length) await go(1);
+  playing = false; renderMoves();
+}
+function restart() {
+  if (busy) return;
+  playing = false; build(initial); idx = 0;
+  $('verdict').className = 'msg info'; $('verdict').textContent = 'Restarted from Step 1.';
+  renderMoves();
+}
+$('bPlay').onclick = play; $('bN').onclick = () => { playing = false; go(1); }; $('bP').onclick = () => { playing = false; go(-1); }; $('bR').onclick = restart;
+addEventListener('keydown', e => {
+  if ($('p3').classList.contains('hide')) return;
+  if (e.key === 'ArrowRight') $('bN').click();
+  if (e.key === 'ArrowLeft') $('bP').click();
+  if (e.key === ' ') { e.preventDefault(); play(); }
+});
+updateScanStatus();
+syncLive3DCube();
+</script></body></html>
